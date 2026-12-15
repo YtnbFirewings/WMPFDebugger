@@ -13,18 +13,25 @@ This debugger (tweak) exploits Remote Debug feature provided by wechatdevtools a
 
 **Version histories:**
 
-* 25510 (latest, credit @potacotion)
+* **auto-detect** (beta)
+* 26540 (latest, credit @xmexg)
+* 26073 - 26535 (PR #311, credit @xmexg)
+* 25715
+* 25710 (credit @sundaqiang)
+* 25707 (credit @xmexg)
+* 25558 (credit @potacotion, @bingkxu)
+
+<details>
+
+<summary>Older versions</summary>
+
+* 25510 (credit @potacotion)
 * 25459 (credit @1147529365)
 * 25364 (credit @lyratu)
 * 25297 (credit @Yinuo0602, @82539474)
 * 25268 (credit @RuntimeBroker)
 * 20089 (credit @lovejiuwu)
 * 20079 (credit @LiuYJia, @82539474)
-
-<details>
-
-<summary>Older versions</summary>
-
 * 20005 (credit @LiuYJia)
 * 20001 (credit @B1397KB)
 * 19977 (credit @B1397KB, @yunm90872-ui, @chengzongcai)
@@ -71,6 +78,8 @@ This debugger (tweak) exploits Remote Debug feature provided by wechatdevtools a
 
 </details>
 
+To use auto-detect feature (currently beta), simply add `--auto-detect` in your launch arguments
+
 To check your installed version, navigate to Task Manager -> WeChatAppEx -> Right click -> Open file location -> Check the number between `RadiumWMPF` and `extracted`.
 
 To adapt to another version, please find the instructions in [ADAPTATION.md](ADAPTATION.md). Alternatively, you can submit an issue for new version adaption and I will try that if I have the binary. Note that only newer version adaption requests will be considered.
@@ -87,14 +96,19 @@ To debug web pages of WeChat embedded browser, please refer to [EXTENSION.md](EX
 
 **Version histories:**
 
-* 14978 (latest, credit @Redbeanw44602)
+* 25806 (latest, credit @Redbeanw44602)
+* 25665 (credit @Redbeanw44602)
+* 14978 (credit @Redbeanw44602)
+* 14910 (credit @CCLL-0x01)
 
 
 ### macOS (arm64) Support
 
 **Version histories:**
 
-* 269136 (latest)
+* 270627 (latest)
+* 270416
+* 269136
 
 
 To check WMPF version on macOS:
@@ -124,14 +138,42 @@ yarn
 **Step 2.** Run `src/index.ts` to launch debug server and proxy server, and inject hook script to miniapp runtime.
 
 ```bash
-npx ts-node src/index.ts
+npx tsx src/index.ts
 ```
-
-> Note: After this step, you need to launch the miniapp BEFORE launching the devtools, otherwise you will probably need to kill the server and redo the steps 2 to 4 again.
 
 **Step 3.** Launch any miniapp you would like to debug.
 
-**Step 4.** Open your chromium-based browsers, navigate to `devtools://devtools/bundled/inspector.html?ws=127.0.0.1:62000` and profit. You can change the CDP port `CDP_PORT` (62000 in this example) in `src/index.ts` to any port you like.
+**Step 4.** Open your chromium-based browsers, navigate to `devtools://devtools/bundled/inspector.html?ws=127.0.0.1:62000` and profit. You can change the CDP port (62000 in this example) with `--cdp-port`.
+
+If more than one miniapp is running, this link opens the one that was launched last. Every miniapp also has a link of its own, `ws=127.0.0.1:62000/<appid>`, which is printed when the miniapp connects.
+
+## Plugins
+
+The debugger can be extended with plugins, e.g. to drive miniapps from scripts or AI agents. Plugins installed in `~/.wmpfdebugger/plugins` are loaded automatically:
+
+```bash
+npm install --prefix ~/.wmpfdebugger/plugins <plugin>
+```
+
+Official plugins are maintained in [WMPFDebugger-Plugins](https://github.com/evi0s/WMPFDebugger-Plugins). See [PLUGIN.md](PLUGIN.md) for the details, and for how to write one.
+
+## Prebuilt Binaries
+
+If you do not want to set up node.js, single executables for Windows (x64), Linux (x64) and macOS (arm64) are available on the [releases](https://github.com/evi0s/WMPFDebugger/releases) page. Download and extract the one for your platform, and run it in place of steps 1 and 2:
+
+```bash
+./wmpfdebugger
+```
+
+The executable accepts the same options as `src/index.ts`, and supports the same WMPF versions as the commit it was built from.
+
+On macOS, remove the quarantine attribute of the downloaded executable first:
+
+```bash
+xattr -d com.apple.quarantine ./wmpfdebugger
+```
+
+To build the executable of your platform on your own, run `yarn build` and find it in `dist`.
 
 ## Screenshots
 

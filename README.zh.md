@@ -11,19 +11,26 @@
 
 **支持的 WMPF 版本：**
 
-* 25510 (最新, credit @potacotion)
-* 25459 (credit @1147529365)
-* 25364 (credit @lyratu)
-* 25297 (credit @Yinuo0602, @82539474)
-* 25268 (credit @RuntimeBroker)
-* 20089 (credit @lovejiuwu)
-* 20079 (credit @LiuYJia, @82539474)
+* **自动检测** (Beta 测试)
+* 26540 (最新, credit @xmexg)
+* 26073 - 26535 (PR #311, credit @xmexg)
+* 25715
+* 25710 (credit @sundaqiang)
+* 25707 (credit @xmexg)
+* 25558 (credit @potacotion, @bingkxu)
 
 
 <details>
 
 <summary>更早版本</summary>
 
+* 25510 (credit @potacotion)
+* 25459 (credit @1147529365)
+* 25364 (credit @lyratu)
+* 25297 (credit @Yinuo0602, @82539474)
+* 25268 (credit @RuntimeBroker)
+* 20089 (credit @lovejiuwu)
+* 20079 (credit @LiuYJia, @82539474)
 * 20005 (credit @LiuYJia)
 * 20001 (credit @B1397KB)
 * 19977 (credit @B1397KB, @yunm90872-ui, @chengzongcai)
@@ -70,6 +77,7 @@
 
 </details>
 
+如何使用自动偏移检测：添加 `--auto-detect` 命令行参数。当前仅支持 Windows x86_64，且尚未测试稳定性
 
 如何调试微信内置浏览器页面：参见 [EXTENSION.md](EXTENSION.md)。注意，目前该方法仅有基础调试功能
 
@@ -85,13 +93,18 @@
 
 **支持的 WMPF 版本：**
 
-* 14978 (最新, credit @Redbeanw44602)
+* 25806 (最新, credit @Redbeanw44602)
+* 25665 (credit @Redbeanw44602)
+* 14978 (credit @Redbeanw44602)
+* 14910 (credit, @CCLL-0x01)
 
 ### macOS (arm64) 支持
 
 **支持的 WMPF 版本：**
 
-* 269136 (最新)
+* 270627 (最新)
+* 270416
+* 269136
 
 如何检查版本：
 
@@ -119,14 +132,42 @@ yarn
 **第 2 步** 运行 `src/index.ts`。该命令会启动调试服务器和 CDP 代理服务器，同时相关 hook 代码也会被自动注入到小程序运行时中
 
 ```bash
-npx ts-node src/index.ts
+npx tsx src/index.ts
 ```
-
-> 注意: 在这个步骤之后，你需要先启动小程序（第三步），再打开开发者工具（第四步）。如果操作顺序反了你可能需要从重新第二步开始
 
 **第 3 步** 打开任意你想调试的小程序
 
-**第 4 步** 打开浏览器，访问 `devtools://devtools/bundled/inspector.html?ws=127.0.0.1:62000` 即可。你也可以将 CDP 端口（在例子中为 62000）修改到任意其他端口。相关代码定义在 `src/index.ts` 中
+**第 4 步** 打开浏览器，访问 `devtools://devtools/bundled/inspector.html?ws=127.0.0.1:62000` 即可。你也可以用 `--cdp-port` 将 CDP 端口（在例子中为 62000）修改到任意其他端口
+
+如果同时运行了多个小程序，上面的链接打开的是最后启动的那个。每个小程序也有自己的链接 `ws=127.0.0.1:62000/<appid>`，小程序连接时会打印在日志中
+
+## 插件
+
+调试器可以通过插件扩展，例如让脚本或 AI Agent 操作小程序。安装到 `~/.wmpfdebugger/plugins` 的插件会被自动加载：
+
+```bash
+npm install --prefix ~/.wmpfdebugger/plugins <plugin>
+```
+
+官方插件在 [WMPFDebugger-Plugins](https://github.com/evi0s/WMPFDebugger-Plugins) 仓库中维护。详细说明以及如何编写插件，参见 [PLUGIN.zh.md](PLUGIN.zh.md)
+
+## 预编译版本
+
+如果不想配置 node.js 环境，可以在 [releases](https://github.com/evi0s/WMPFDebugger/releases) 页面下载打包好的单可执行文件，支持 Windows (x64)、Linux (x64) 和 macOS (arm64)。下载并解压对应平台的文件，直接运行即可代替第 1 步和第 2 步：
+
+```bash
+./wmpfdebugger
+```
+
+可执行文件的参数与 `src/index.ts` 一致，支持的 WMPF 版本与其构建时的 commit 一致。
+
+在 macOS 上，需要先移除下载文件的隔离属性：
+
+```bash
+xattr -d com.apple.quarantine ./wmpfdebugger
+```
+
+如需自行构建当前平台的可执行文件，运行 `yarn build`，产物在 `dist` 目录中。
 
 ## 截图
 

@@ -5,11 +5,25 @@ import * as fs from 'fs';
 function searchWmpfVersionInFile(filePath: string): number {
     const buffer = fs.readFileSync(filePath);
     const binstr = buffer.toString('latin1');
-    const regex = /,(?:\d+\.){3}(\d+)\x00/;
-    const match = regex.exec(binstr);
-    return match && match[1]
-        ? Number(match[1])
-        : 0;
+    const regex = /wmpf_release\/([^\0]+)\0/; // wmpf_release/xwechat_2026T6_2.5.6
+    const match = regex.exec(binstr); // xwechat_2026T6_2.5.6
+    if (match && match[1]) {
+        const mainVersion = match[1].split("_").pop()! // 2.5.6
+        const subRegex = new RegExp(`${mainVersion.replaceAll(".", "\\.")}\\.([^\0]+)\0`) // 2.5.6.25665
+        const subMatch = subRegex.exec(binstr) // 25665
+        if (subMatch && subMatch[1]) {
+            return Number(subMatch[1])
+        }
+    }
+    return 0;
+}
+
+function findReadableProcessPath(pid: number, processPath: string): string | undefined {
+    if (fs.existsSync(processPath)) return processPath;
+
+    // Flatpak exposes the executable inside the process mount namespace.
+    const sandboxPath = `/proc/${pid}/root${processPath}`;
+    return fs.existsSync(sandboxPath) ? sandboxPath : undefined;
 }
 
 export class LinuxPlatform implements IPlatform {
@@ -18,34 +32,28 @@ export class LinuxPlatform implements IPlatform {
         const processes = await localDevice.enumerateProcesses({
             scope: frida.Scope.Metadata,
         });
-        const wmpfProcesses = processes.filter(
-            (process) => process.name === "WeChatAppEx",
-        );
-        const wmpfPids = wmpfProcesses.map((p) =>
-            p.parameters.ppid ? p.parameters.ppid : 0,
-        );
+        const pidMap = new Map(processes.map(p => [p.pid, p]));
+        const rootWmpf = processes.find(p => {
+            if (p.name !== "WeChatAppEx") return false;
+            const ppid = Number(p.parameters.ppid);
+            if (!ppid) return false;
+            return pidMap.get(ppid)?.name !== "WeChatAppEx";
+        });
 
-        // find the parent process
-        const wmpfPid = wmpfPids
-            .sort(
-                (a, b) =>
-                    wmpfPids.filter((v) => v === a).length -
-                    wmpfPids.filter((v) => v === b).length,
-            )
-            .pop();
-        if (wmpfPid === undefined) {
-            throw new Error("[frida] WeChatAppEx process not found");
+        if (!rootWmpf) {
+            throw new Error("[frida] WeChatAppEx root process not found");
         }
-        const wmpfProcess = processes.filter(
-            (process) => process.pid === wmpfPid,
-        )[0];
-        const wmpfProcessPath = wmpfProcess.parameters.path as string | undefined;
-        const wmpfVersion = wmpfProcessPath
-            ? searchWmpfVersionInFile(wmpfProcessPath)
+
+        const wmpfProcessPath = rootWmpf.parameters.path as string | undefined;
+        const readableProcessPath = wmpfProcessPath
+            ? findReadableProcessPath(rootWmpf.pid, wmpfProcessPath)
+            : undefined;
+        const wmpfVersion = readableProcessPath
+            ? searchWmpfVersionInFile(readableProcessPath)
             : 0;
         if (wmpfVersion === 0) {
             throw new Error("[frida] error in find wmpf version");
         }
-        return { pid: Number(wmpfPid), version: wmpfVersion };
+        return { pid: rootWmpf.pid, version: wmpfVersion };
     }
 }

@@ -34,7 +34,7 @@ Analyze `WeChatAppEx` using IDA.
 
 ## LoadStartHookOffset
 
-### Windows (>=18891)
+### Linux (>=25665), Windows (>=18891)
 
 Please search `OnLoadStart` (camel-case) and find the x-ref function that references a string contains `applet_index_container.cc`. Possibly `sub_18xxxxxxx+E6`
 
@@ -89,7 +89,7 @@ result = *(_QWORD *)(a1 + 8);
   ws:__localhost:9421 = (char *)&ws:__localhost:9421_1;
 ```
 
-The magic number `1101` is what we need. We need to tell the script how to access `1101` through multiple layers of pointer offsets and dereferencing. Please refer to the code in `hook.js`:
+The magic number `1101` is what we need. We need to tell the script how to access `1101` through multiple layers of pointer offsets and dereferencing. Please refer to `patchMiniAppConfig` in [frida/hook/common/loadstart.ts](frida/hook/common/loadstart.ts), which is equivalent to:
 
 ```javascript
 const miniappConfigPtr = a1
@@ -113,7 +113,7 @@ Based on the pattern of the first argument passed to `sub_182B02350`, the `resul
 "SceneOffsets": [56, 1376, 8, 1312, 16, 456]
 ```
 
-### Linux, Windows (>=14199, Old Version)
+### Linux (>=14910), Windows (>=14199) [Old Version]
 
 Locate the `AppletIndexContainer::OnLoadStart` function by searching `[Perf] AppletIndexContainer::OnLoadStart`
 in strings.
@@ -128,7 +128,7 @@ How to find SceneOffsets? Please refer to the section above.
 
 > [!NOTE]
 > Also, check the struct offset in these two marked functions.
-> These offsets are being used in the `onLoadStartHook` function in [frida/hook.js](frida/hook.js)
+> These offsets are being used in the `patchMiniAppConfig` function in [frida/hook/common/loadstart.ts](frida/hook/common/loadstart.ts)
 > 
 > ![OnLoadStartHook.3](./screenshots/adaptation/onload_start_hook.3.png)
 
@@ -164,6 +164,19 @@ Save `addresses.xxxxx.json` in frida/config with the params you found above wher
     "SceneOffsets": [1376, 1312, 456]
 }
 ```
+
+## Hook scripts
+
+Each platform has its own hook script, and only the one of the current platform is bundled (by Frida's built-in compiler) and injected at launch:
+
+```
+frida/hook/win32.ts     Windows x86_64
+frida/hook/linux.ts     Linux x86_64
+frida/hook/darwin.ts    macOS arm64
+frida/hook/common/      code shared by all platforms
+```
+
+The platform script decides which hooks to install and implements everything that depends on the compiler, ABI or OS. Logic that follows the (shared) WMPF source code, e.g. the launch config layout, belongs to `frida/hook/common`.
 
 ## (Legacy) ResourceCachePolicyHookOffset
 
