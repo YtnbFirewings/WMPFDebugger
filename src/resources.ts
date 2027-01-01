@@ -65,7 +65,9 @@ const collect_resources = async (projectRoot: string): Promise<Resources> => {
     const configRoot = path.join(fridaRoot, "config", target);
     // a target without any adapted build yet has no config directory at all
     const files = await promises.readdir(configRoot).catch(() => []);
-    for (const file of files.filter((name) => name.endsWith(".json"))) {
+    // `addresses.<version>.json`, anything else (`.old.json` backups, editor
+    // leftovers) is not a config
+    for (const file of files.filter((name) => /^addresses\.\d+\.json$/.test(name))) {
         const config: HookConfig = JSON.parse(
             (await promises.readFile(path.join(configRoot, file))).toString(),
         );
