@@ -18,14 +18,34 @@ type Resources = {
 
 const RESOURCES_ASSET = "resources.json";
 
+// resources belong to a platform *and* an arch: the hook script depends on the
+// ABI, and the configs are offsets into one build of WeChatAppEx. The platforms
+// that only ever supported one arch kept their original names.
+const TARGETS: Record<string, string> = {
+    "win32-x64": "win32",
+    "linux-x64": "linux",
+    "linux-arm64": "linux-arm64",
+    "darwin-arm64": "darwin",
+};
+
+const current_target = (): string => {
+    const target = `${process.platform}-${process.arch}`;
+    const name = TARGETS[target];
+    if (name === undefined) {
+        throw new Error(`Unsupported platform: ${target}`);
+    }
+    return name;
+};
+
 // collect resources from the source tree
 const collect_resources = async (projectRoot: string): Promise<Resources> => {
     const fridaRoot = path.join(projectRoot, "frida");
+    const target = current_target();
 
     let hook: string;
     try {
         hook = await new frida.Compiler().build(
-            path.join(fridaRoot, "hook", `${process.platform}.ts`),
+            path.join(fridaRoot, "hook", `${target}.ts`),
             {
                 projectRoot,
                 typeCheck: frida.TypeCheckMode.None,
@@ -37,13 +57,15 @@ const collect_resources = async (projectRoot: string): Promise<Resources> => {
     }
 
     const autodetect = await promises
-        .readFile(path.join(fridaRoot, "autodetect", `${process.platform}.js`))
+        .readFile(path.join(fridaRoot, "autodetect", `${target}.js`))
         .then((content) => content.toString())
         .catch(() => undefined);
 
     const configs: Resources["configs"] = {};
-    const configRoot = path.join(fridaRoot, "config", process.platform);
-    for (const file of await promises.readdir(configRoot)) {
+    const configRoot = path.join(fridaRoot, "config", target);
+    // a target without any adapted build yet has no config directory at all
+    const files = await promises.readdir(configRoot).catch(() => []);
+    for (const file of files.filter((name) => name.endsWith(".json"))) {
         const config: HookConfig = JSON.parse(
             (await promises.readFile(path.join(configRoot, file))).toString(),
         );
