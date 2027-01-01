@@ -2,8 +2,31 @@ import { IPlatform, WmpfProcessInfo } from "./types";
 import * as frida from "frida"
 import * as fs from 'fs';
 
+// ELF64 e_machine, little endian
+const ELF_MACHINES: Record<number, string> = {
+    0x3e: "x64", // EM_X86_64
+    0xb7: "arm64", // EM_AARCH64
+};
+
+// running the x86_64 WeChat on arm64 hardware (box64 and friends) finds a
+// process we cannot hook: the offsets and the hook script are both built for
+// the arch of this binary
+function assertWmpfArch(buffer: Buffer): void {
+    if (buffer.length < 20 || buffer.toString("latin1", 0, 4) !== "\x7fELF") {
+        return;
+    }
+    const machine = ELF_MACHINES[buffer.readUInt16LE(18)];
+    if (machine !== undefined && machine !== process.arch) {
+        throw new Error(
+            `[frida] found a ${machine} WeChatAppEx, ` +
+                `but this build of WMPFDebugger targets ${process.arch}`,
+        );
+    }
+}
+
 function searchWmpfVersionInFile(filePath: string): number {
     const buffer = fs.readFileSync(filePath);
+    assertWmpfArch(buffer);
     const binstr = buffer.toString('latin1');
     const regex = /wmpf_release\/([^\0]+)\0/; // wmpf_release/xwechat_2026T6_2.5.6
     const match = regex.exec(binstr); // xwechat_2026T6_2.5.6
